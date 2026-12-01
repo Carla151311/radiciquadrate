@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Salva la Radice! — Gioco sulle Radici Quadrate</title>
+  <style>
+    /* =========================================================
+       STILI E VARIABILI GLOBALI
+       ========================================================= */
+    :root {
+      --bg-scuro: #0f172a;
+      --bg-pannello: rgba(30, 41, 59, 0.92);
+      --primario: #38bdf8;
+      --accento: #f59e0b;
+      --successo: #22c55e;
+      --errore: #ef4444;
+      --testo: #f8fafc;
+      --testo-secondario: #94a3b8;
+      --font-principale: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      background-color: var(--bg-scuro);
+      color: var(--testo);
+      font-family: var(--font-principale);
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* Contenitore principale del gioco */
+    #game-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: 900px;
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 100%);
+      box-shadow: 0 0 50px rgba(0, 0, 0, 0.7);
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* =========================================================
+       HUD (INTERFACCIA DURANTE LA PARTITA)
+       ========================================================= */
+    #hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-box {
+      background: var(--bg-pannello);
+      border: 2px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 10px 16px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .hud-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--testo-secondario);
+      font-weight: 700;
+    }
+
+    .hud-valore {
+      font-size: 1.4rem;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    #hud-vite {
+      letter-spacing: 3px;
+      font-size: 1.3rem;
+    }
+
+    /* Riquadro centrale con la radice da risolvere */
+    #target-box {
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      border: 3px solid var(--primario);
+      border-radius: 18px;
+      padding: 10px 28px;
+      text-align: center;
+      box-shadow: 0 0 25px rgba(56, 189, 248, 0.35);
+      transform: translateY(0);
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.2s;
+    }
+
+    #target-box.pulse {
+      transform: scale(1.12);
+      border-color: var(--successo);
+    }
+
+    #target-box.shake {
+      animation: shake 0.35s ease-in-out;
+      border-color: var(--errore);
+    }
+
+    #target-radice {
+      font-size: 2.3rem;
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow: 0 2px 10px rgba(56, 189, 248, 0.5);
+    }
+
+    /* =========================================================
+       PULSANTE AUDIO
+       ========================================================= */
+    #btn-audio {
+      position: absolute;
+      bottom: 16px;
+      right: 16px;
+      z-index: 25;
+      background: var(--bg-pannello);
+      border: 2px solid rgba(255, 255, 255, 0.15);
+      color: var(--testo);
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      font-size: 1.2rem;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      transition: transform 0.15s, border-color 0.2s;
+    }
+
+    #btn-audio:hover {
+      transform: scale(1.1);
+      border-color: var(--primario);
+    }
+
+    #btn-lezione {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      z-index: 25;
+      padding: 10px 14px;
+      border: 2px solid rgba(255, 255, 255, 0.15);
+      border-radius: 12px;
+      background: var(--bg-pannello);
+      color: var(--testo);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    #btn-lezione:focus-visible {
+      outline: 3px solid var(--accento);
+      outline-offset: 3px;
+    }
+
+    /* =========================================================
+       SCHERMATE OVERLAY (MENU INIZIALE E GAME OVER)
+       ========================================================= */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+      text-align: center;
+      z-index: 20;
+      transition: opacity 0.3s ease;
+    }
+
+    .overlay.nascosto {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .card-menu {
+      background: #1e293b;
+      border: 2px solid rgba(255, 255, 255, 0.12);
+      border-radius: 24px;
+      padding: 36px 32px;
+      max-width: 480px;
+      width: 100%;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+
+    .titolo-gioco {
+      font-size: 2.5rem;
+      font-weight: 900;
+      background: linear-gradient(to right, #38bdf8, #818cf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 12px;
+    }
+
+    .descrizione {
+      color: var(--testo-secondario);
+      font-size: 1.05rem;
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+
+    .istruzioni-box {
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 26px;
+      text-align: left;
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    .istruzioni-box div {
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .istruzioni-box div:last-child {
+      margin-bottom: 0;
+    }
+
+    .btn-primario {
+      background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
+      color: #ffffff;
+      border: none;
+      border-radius: 14px;
+      padding: 16px 36px;
+      font-size: 1.25rem;
+      font-weight: 800;
+      cursor: pointer;
+      width: 100%;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.4);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    .btn-primario:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 25px rgba(37, 99, 235, 0.55);
+    }
+
+    .btn-primario:active {
+      transform: translateY(1px);
+    }
+
+    /* Statistiche Game Over */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin: 24px 0;
+    }
+
+    .stat-card {
+      background: rgba(15, 23, 42, 0.65);
+      padding: 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .stat-card .valore {
+      font-size: 1.8rem;
+      font-weight: 900;
+      color: var(--primario);
+      margin-top: 4px;
+    }
+
+    .stat-card.record .valore {
+      color: var(--accento);
+    }
+
+    .badge-nuovo-record {
+      display: inline-block;
+      background: var(--accento);
+      color: #0f172a;
+      font-weight: 800;
+      font-size: 0.8rem;
+      padding: 4px 12px;
+      border-radius: 20px;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+    }
+
+    /* Animazione errore */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+
+    /* Adattamento per schermi piccoli */
+    @media (max-width: 600px) {
+      #hud {
+        padding: 10px 12px;
+      }
+      .hud-box {
+        padding: 8px 12px;
+      }
+      .hud-valore {
+        font-size: 1.15rem;
+      }
+      #target-box {
+        padding: 8px 18px;
+      }
+      #target-radice {
+        font-size: 1.8rem;
+      }
+      .titolo-gioco {
+        font-size: 2rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="game-container">
+    <!-- Canvas di gioco -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD superiore -->
+    <div id="hud">
+      <div class="hud-box">
+        <div class="hud-label">Punteggio</div>
+        <div class="hud-valore" id="hud-punteggio">0</div>
+        <div class="hud-label" style="margin-top: 4px;">Livello <span id="hud-livello" style="color: var(--accento);">1</span></div>
+      </div>
+
+      <div id="target-box">
+        <div class="hud-label">Risolvi</div>
+        <div id="target-radice">√16</div>
+      </div>
+
+      <div class="hud-box" style="text-align: right;">
+        <div class="hud-label">Vite</div>
+        <div class="hud-valore" id="hud-vite">❤️❤️❤️</div>
+      </div>
+    </div>
+
+    <a id="btn-lezione" href="index.html">← Torna alla lezione</a>
+
+    <!-- Pulsante Audio -->
+    <button id="btn-audio" title="Attiva/Disattiva suoni" aria-label="Audio">🔊</button>
+
+    <!-- Schermata Iniziale -->
+    <div id="start-screen" class="overlay">
+      <div class="card-menu">
+        <div style="font-size: 3rem; margin-bottom: 8px;">🛡️√</div>
+        <h1 class="titolo-gioco">Salva la Radice!</h1>
+        <p class="descrizione">
+          Calcola velocemente la radice quadrata mostrata in alto e raccogli il risultato giusto prima che cada!
+        </p>
+        <div class="istruzioni-box">
+          <div><span>🎮</span> <span>Muovi lo scudo con <strong>Mouse</strong>, <strong>Touch</strong> o <strong>Frecce ◀ ▶</strong></span></div>
+          <div><span>✅</span> <span>Prendi il numero esatto per fare punti e salire di livello.</span></div>
+          <div><span>❌</span> <span>Evita i numeri sbagliati e non far cadere quello giusto!</span></div>
+        </div>
+        <button id="btn-gioca" class="btn-primario">Gioca Ora</button>
+      </div>
+    </div>
+
+    <!-- Schermata Game Over -->
+    <div id="gameover-screen" class="overlay nascosto">
+      <div class="card-menu">
+        <div id="badge-record" class="badge-nuovo-record" style="display: none;">🏆 Nuovo Record!</div>
+        <h2 class="titolo-gioco" style="background: linear-gradient(to right, #f87171, #f59e0b); -webkit-background-clip: text;">Partita Terminata</h2>
+        <p class="descrizione" id="gameover-messaggio">Ottimo allenamento con le radici quadrate!</p>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="hud-label">Punteggio Finale</div>
+            <div class="valore" id="final-score">0</div>
+          </div>
+          <div class="stat-card record">
+            <div class="hud-label">Record Personale</div>
+            <div class="valore" id="best-score">0</div>
+          </div>
+        </div>
+
+        <button id="btn-rigioca" class="btn-primario">Gioca Ancora</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================
+     * SISTEMA AUDIO SINTETIZZATO (WEB AUDIO API)
+     * Genera effetti sonori senza bisogno di file esterni
+     * =========================================================
+     */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) {
+            this.ctx = new AudioContext();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playCorrect() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, now); // Do5
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.14); // La5
+
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+
+      playWrong() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.linearRampToValueAtTime(110, now + 0.28);
+
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + 0.3);
+      }
+
+      playLevelUp() {
+        if (!this.enabled || !this.ctx) return;
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((freq, i) => {
+          const now = this.ctx.currentTime + i * 0.08;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.2);
+        });
+      }
+    }
+
+    /**
+     * =========================================================
+     * LOGICA PRINCIPALE DEL GIOCO
+     * =========================================================
+     */
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const container = document.getElementById('game-container');
+    const sound = new SoundEngine();
+
+    // Elementi DOM
+    const hudPunteggio = document.getElementById('hud-punteggio');
+    const hudLivello = document.getElementById('hud-livello');
+    const hudVite = document.getElementById('hud-vite');
+    const targetBox = document.getElementById('target-box');
+    const targetRadice = document.getElementById('target-radice');
+    const startScreen = document.getElementById('start-screen');
+    const gameoverScreen = document.getElementById('gameover-screen');
+    const finalScoreEl = document.getElementById('final-score');
+    const bestScoreEl = document.getElementById('best-score');
+    const badgeRecord = document.getElementById('badge-record');
+    const btnAudio = document.getElementById('btn-audio');
+
+    // Stato del gioco
+    let gameState = 'MENU'; // 'MENU', 'PLAYING', 'GAMEOVER'
+    let width = 0;
+    let height = 0;
+    let lastTime = 0;
+
+    let score = 0;
+    let bestScore = parseInt(localStorage.getItem('salvaRadiceRecord')) || 0;
+    let lives = 3;
+    let level = 1;
+    let correctStreak = 0;
+
+    // Problema attuale
+    let currentSquare = 16;
+    let currentRoot = 4;
+
+    // Effetti visivi sullo schermo
+    let screenFlash = { alpha: 0, color: '#22c55e' };
+    let particles = [];
+    let floatingTexts = [];
+    let fallingNumbers = [];
+    let stars = [];
+
+    // Piattaforma / Scudo controllato dal giocatore
+    const paddle = {
+      x: 0,
+      y: 0,
+      width: 130,
+      height: 22,
+      speed: 650,
+      targetX: 0
+    };
+
+    // Input tastiera
+    const keys = {
+      left: false,
+      right: false
+    };
+
+    /**
+     * Ridimensionamento dinamico del Canvas
+     */
+    function resizeCanvas() {
+      width = container.clientWidth;
+      height = container.clientHeight;
+      canvas.width = width;
+      canvas.height = height;
+
+      paddle.width = Math.min(140, Math.max(100, width * 0.18));
+      paddle.y = height - 65;
+      if (gameState === 'MENU') {
+        paddle.x = width / 2 - paddle.width / 2;
+        paddle.targetX = paddle.x;
+      } else {
+        paddle.x = Math.max(0, Math.min(width - paddle.width, paddle.x));
+      }
+
+      // Rigenera stelle di sfondo
+      stars = Array.from({ length: 40 }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: Math.random() * 1.8 + 0.5,
+        speed: Math.random() * 18 + 6
+      }));
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    /**
+     * Genera una nuova radice quadrata in base al livello attuale
+     */
+    function generateNewProblem() {
+      // Difficoltà progressiva:
+      // Livello 1: radici da 1 a 10 (√1 .. √100)
+      // Livello 2: radici da 2 a 12 (√4 .. √144)
+      // Livello 3: radici da 3 a 15 (√9 .. √225)
+      // Livello 4+: radici da 4 a 20 (√16 .. √400)
+      let minRoot = 1;
+      let maxRoot = 10;
+
+      if (level === 2) { minRoot = 2; maxRoot = 12; }
+      else if (level === 3) { minRoot = 3; maxRoot = 15; }
+      else if (level >= 4) { minRoot = 4; maxRoot = Math.min(25, 14 + level * 2); }
+
+      let newRoot;
+      do {
+        newRoot = Math.floor(Math.random() * (maxRoot - minRoot + 1)) + minRoot;
+      } while (newRoot === currentRoot);
+
+      currentRoot = newRoot;
+      currentSquare = newRoot * newRoot;
+
+      targetRadice.textContent = `√${currentSquare}`;
+
+      // Animazione box radice
+      targetBox.classList.remove('pulse');
+      void targetBox.offsetWidth; // trigger reflow
+      targetBox.classList.add('pulse');
+
+      spawnWave();
+    }
+
+    /**
+     * Genera un'ondata di numeri che cadono (1 corretto + distrattori)
+     */
+    function spawnWave() {
+      fallingNumbers = [];
+
+      // Numero di oggetti che cadono in base al livello (da 3 a 5)
+      const count = Math.min(5, 3 + Math.floor((level - 1) / 2));
+
+      // Genera distrattori intelligenti e plausibili
+      const distractors = new Set();
+      while (distractors.size < count - 1) {
+        let candidate;
+        const r = Math.random();
+        if (r < 0.45) {
+          // Errore tipico: vicino al risultato corretto (±1, ±2, ±3)
+          const offset = (Math.floor(Math.random() * 3) + 1) * (Math.random() < 0.5 ? -1 : 1);
+          candidate = currentRoot + offset;
+        } else if (r < 0.75) {
+          // Errore tipico: metà del radicando (es. √16 -> 8 invece di 4)
+          candidate = Math.round(currentSquare / 2);
+        } else {
+          // Numero casuale nello stesso intervallo
+          candidate = Math.floor(Math.random() * (currentRoot + 8)) + 1;
+        }
+
+        if (candidate > 0 && candidate !== currentRoot) {
+          distractors.add(candidate);
+        }
+      }
+
+      const values = [currentRoot, ...Array.from(distractors)];
+      // Mescola l'array (Fisher-Yates)
+      for (let i = values.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [values[i], values[j]] = [values[j], values[i]];
+      }
+
+      // Distribuisce i numeri orizzontalmente in corsie per evitare sovrapposizioni
+      const margin = 45;
+      const usableWidth = width - margin * 2;
+      const laneWidth = usableWidth / count;
+
+      // Velocità base che aumenta gradualmente con il livello
+      const baseSpeed = 145 + (level - 1) * 26;
+
+      values.forEach((val, index) => {
+        const laneCenter = margin + laneWidth * index + laneWidth / 2;
+        const jitterX = (Math.random() - 0.5) * (laneWidth * 0.35);
+
+        fallingNumbers.push({
+          value: val,
+          isCorrect: val === currentRoot,
+          x: laneCenter + jitterX,
+          // Sfalsa leggermente l'altezza iniziale per rendere la caduta più dinamica
+          y: -40 - Math.random() * 140,
+          radius: 30,
+          speed: baseSpeed * (0.9 + Math.random() * 0.25),
+          wobbleOffset: Math.random() * Math.PI * 2
+        });
+      });
+    }
+
+    /**
+     * Crea particelle esplosive al contatto
+     */
+    function createParticles(x, y, color, count = 22) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 240 + 60;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          radius: Math.random() * 5 + 2,
+          color,
+          alpha: 1,
+          decay: Math.random() * 1.5 + 1.2
+        });
+      }
+    }
+
+    /**
+     * Crea testo fluttuante (+10, -1 Vita, ecc.)
+     */
+    function createFloatingText(x, y, text, color) {
+      floatingTexts.push({
+        x,
+        y,
+        text,
+        color,
+        alpha: 1,
+        vy: -70
+      });
+    }
+
+    /**
+     * Aggiorna l'interfaccia HUD
+     */
+    function updateHUD() {
+      hudPunteggio.textContent = score;
+      hudLivello.textContent = level;
+      hudVite.textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(Math.max(0, 3 - lives));
+    }
+
+    /**
+     * Gestisce la perdita di una vita
+     */
+    function handleMistake(x, y, reasonText) {
+      lives--;
+      correctStreak = 0;
+      sound.playWrong();
+
+      screenFlash = { alpha: 0.35, color: '#ef4444' };
+      createParticles(x, y, '#ef4444', 25);
+      createFloatingText(x, y - 20, reasonText, '#f87171');
+
+      targetBox.classList.remove('shake');
+      void targetBox.offsetWidth;
+      targetBox.classList.add('shake');
+
+      updateHUD();
+
+      if (lives <= 0) {
+        endGame();
+      } else {
+        // Genera una nuova ondata per continuare
+        spawnWave();
+      }
+    }
+
+    /**
+     * Avvia una nuova partita
+     */
+    function startGame() {
+      sound.init();
+      score = 0;
+      lives = 3;
+      level = 1;
+      correctStreak = 0;
+      particles = [];
+      floatingTexts = [];
+      fallingNumbers = [];
+
+      paddle.x = width / 2 - paddle.width / 2;
+      paddle.targetX = paddle.x;
+
+      updateHUD();
+      startScreen.classList.add('nascosto');
+      gameoverScreen.classList.add('nascosto');
+
+      gameState = 'PLAYING';
+      generateNewProblem();
+    }
+
+    /**
+     * Termina la partita e mostra il Game Over
+     */
+    function endGame() {
+      gameState = 'GAMEOVER';
+      finalScoreEl.textContent = score;
+
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem('salvaRadiceRecord', bestScore);
+        badgeRecord.style.display = 'inline-block';
+      } else {
+        badgeRecord.style.display = 'none';
+      }
+
+      bestScoreEl.textContent = bestScore;
+      gameoverScreen.classList.remove('nascosto');
+    }
+
+    /**
+     * =========================================================
+     * LOOP DI AGGIORNAMENTO E DISEGNO (60 FPS)
+     * =========================================================
+     */
+    function update(dt) {
+      // Stelle sullo sfondo sempre animate
+      stars.forEach(star => {
+        star.y += star.speed * dt;
+        if (star.y > height) {
+          star.y = 0;
+          star.x = Math.random() * width;
+        }
+      });
+
+      // Dissolvenza flash schermo
+      if (screenFlash.alpha > 0) {
+        screenFlash.alpha = Math.max(0, screenFlash.alpha - dt * 1.4);
+      }
+
+      // Aggiorna particelle
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 300 * dt; // leggera gravità
+        p.alpha -= p.decay * dt;
+        if (p.alpha <= 0) particles.splice(i, 1);
+      }
+
+      // Aggiorna testi fluttuanti
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.alpha -= 1.1 * dt;
+        if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+      }
+
+      if (gameState !== 'PLAYING') return;
+
+      // Movimento piattaforma da tastiera
+      if (keys.left) {
+        paddle.targetX -= paddle.speed * dt;
+      }
+      if (keys.right) {
+        paddle.targetX += paddle.speed * dt;
+      }
+
+      // Limiti dello schermo per la piattaforma
+      paddle.targetX = Math.max(0, Math.min(width - paddle.width, paddle.targetX));
+      // Movimento fluido (interpolazione)
+      paddle.x += (paddle.targetX - paddle.x) * Math.min(1, dt * 22);
+
+      // Aggiorna numeri che cadono
+      for (let i = fallingNumbers.length - 1; i >= 0; i--) {
+        const num = fallingNumbers[i];
+        num.y += num.speed * dt;
+
+        // Controllo collisione cerchio (numero) - rettangolo (piattaforma)
+        const closestX = Math.max(paddle.x, Math.min(num.x, paddle.x + paddle.width));
+        const closestY = Math.max(paddle.y, Math.min(num.y, paddle.y + paddle.height));
+        const dx = num.x - closestX;
+        const dy = num.y - closestY;
+
+        if (dx * dx + dy * dy <= num.radius * num.radius) {
+          if (num.isCorrect) {
+            // PRESO QUELLO GIUSTO!
+            const pointsEarned = 10 * level;
+            score += pointsEarned;
+            correctStreak++;
+
+            // Ogni 4 risposte giuste aumenta il livello
+            if (correctStreak % 4 === 0) {
+              level++;
+              sound.playLevelUp();
+              createFloatingText(width / 2, height / 2, `LIVELLO ${level}!`, '#f59e0b');
+            } else {
+              sound.playCorrect();
+            }
+
+            screenFlash = { alpha: 0.25, color: '#22c55e' };
+            createParticles(num.x, num.y, '#22c55e', 28);
+            createFloatingText(num.x, num.y - 25, `+${pointsEarned}`, '#4ade80');
+
+            updateHUD();
+            generateNewProblem();
+            return; // Esce dal ciclo perché generateNewProblem ha resettato fallingNumbers
+          } else {
+            // PRESO UN NUMERO SBAGLIATO!
+            handleMistake(num.x, num.y, `No! √${currentSquare} = ${currentRoot}`);
+            return;
+          }
+        }
+
+        // Controllo se il numero esce dal bordo inferiore
+        if (num.y - num.radius > height) {
+          if (num.isCorrect) {
+            // PERSO IL RISULTATO CORRETTO!
+            handleMistake(num.x, height - 20, `Perso! Era ${currentRoot}`);
+            return;
+          } else {
+            // Distrattore caduto innocuamente fuori dallo schermo
+            fallingNumbers.splice(i, 1);
+          }
+        }
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, width, height);
+
+      // Disegna stelle sullo sfondo
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+      stars.forEach(star => {
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Disegna i numeri che cadono
+      fallingNumbers.forEach(num => {
+        ctx.save();
+        // Ombra esterna
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+        ctx.shadowBlur = 12;
+        ctx.shadowOffsetY = 6;
+
+        // Sfondo sfera/bolla numerica (neutro, così il giocatore deve calcolare!)
+        const grad = ctx.createRadialGradient(
+          num.x - 8, num.y - 8, 4,
+          num.x, num.y, num.radius
+        );
+        grad.addColorStop(0, '#334155');
+        grad.addColorStop(1, '#1e293b');
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(num.x, num.y, num.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bordo luminoso
+        ctx.shadowColor = 'transparent';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.stroke();
+
+        // Testo del numero
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 24px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(num.value, num.x, num.y + 1);
+        ctx.restore();
+      });
+
+      // Disegna la piattaforma/scudo del giocatore
+      ctx.save();
+      ctx.shadowColor = 'rgba(56, 189, 248, 0.5)';
+      ctx.shadowBlur = 18;
+
+      const paddleGrad = ctx.createLinearGradient(paddle.x, paddle.y, paddle.x, paddle.y + paddle.height);
+      paddleGrad.addColorStop(0, '#38bdf8');
+      paddleGrad.addColorStop(1, '#0284c7');
+
+      ctx.fillStyle = paddleGrad;
+      ctx.beginPath();
+      ctx.roundRect(paddle.x, paddle.y, paddle.width, paddle.height, 11);
+      ctx.fill();
+
+      // Dettaglio lucido superiore sullo scudo
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.beginPath();
+      ctx.roundRect(paddle.x + 8, paddle.y + 3, paddle.width - 16, 5, 3);
+      ctx.fill();
+      ctx.restore();
+
+      // Disegna particelle
+      particles.forEach(p => {
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // Disegna testi fluttuanti
+      floatingTexts.forEach(ft => {
+        ctx.save();
+        ctx.globalAlpha = ft.alpha;
+        ctx.fillStyle = ft.color;
+        ctx.font = '900 22px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.shadowColor = 'rgba(0,0,0,0.6)';
+        ctx.shadowBlur = 6;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      });
+
+      // Flash visivo positivo/negativo a tutto schermo
+      if (screenFlash.alpha > 0) {
+        ctx.save();
+        ctx.globalAlpha = screenFlash.alpha;
+        ctx.fillStyle = screenFlash.color;
+        ctx.fillRect(0, 0, width, height);
+        ctx.restore();
+      }
+    }
+
+    function gameLoop(timestamp) {
+      if (!lastTime) lastTime = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTime) / 1000); // Cap dt per sicurezza
+      lastTime = timestamp;
+
+      update(dt);
+      draw();
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    /**
+     * =========================================================
+     * CONTROLLI (TASTIERA, MOUSE, TOUCH) E PULSANTI
+     * =========================================================
+     */
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+    });
+
+    function movePaddleToPointer(clientX) {
+      if (gameState !== 'PLAYING') return;
+      const rect = canvas.getBoundingClientRect();
+      const relativeX = clientX - rect.left;
+      paddle.targetX = relativeX - paddle.width / 2;
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      movePaddleToPointer(e.clientX);
+    });
+
+    canvas.addEventListener('touchstart', (e) => {
+      if (e.touches.length > 0) {
+        movePaddleToPointer(e.touches[0].clientX);
+      }
+    }, { passive: true });
+
+    canvas.addEventListener('touchmove', (e) => {
+      if (e.touches.length > 0) {
+        movePaddleToPointer(e.touches[0].clientX);
+      }
+    }, { passive: true });
+
+    // Pulsanti menu e audio
+    document.getElementById('btn-gioca').addEventListener('click', startGame);
+    document.getElementById('btn-rigioca').addEventListener('click', startGame);
+
+    btnAudio.addEventListener('click', () => {
+      sound.enabled = !sound.enabled;
+      btnAudio.textContent = sound.enabled ? '🔊' : '🔇';
+    });
+
+    // Avvio del loop grafico
+    window.onload = function () {
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>

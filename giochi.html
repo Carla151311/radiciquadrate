@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Party games</title>
+    <style>
+        :root {
+            color-scheme: dark;
+            font-family: "Segoe UI", Arial, sans-serif;
+            background: #101827;
+            color: #f8fafc;
+            font-size: 20px;
+        }
+
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; }
+        button, input, select { font: inherit; }
+        button, select, input {
+            border: 2px solid #64748b;
+            border-radius: 12px;
+            padding: 14px 18px;
+        }
+        button { cursor: pointer; font-weight: 700; }
+        button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+            outline: 4px solid #fbbf24;
+            outline-offset: 3px;
+        }
+        button:disabled { cursor: not-allowed; opacity: .55; }
+        header {
+            padding: 18px 4vw;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            background: #1e293b;
+            border-bottom: 5px solid #38bdf8;
+        }
+        h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.5rem); }
+        header a { color: #bae6fd; font-weight: 700; }
+        main { width: min(1500px, 96vw); margin: 24px auto; }
+        .teams { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: stretch; }
+        .team, .panel, .game-area, .final {
+            background: #1e293b;
+            border: 2px solid #334155;
+            border-radius: 18px;
+            padding: clamp(16px, 2.5vw, 30px);
+        }
+        .team { display: grid; gap: 12px; }
+        .team.active { border-color: #38bdf8; box-shadow: 0 0 0 3px #38bdf855; }
+        .team label, .field label { font-weight: 700; }
+        .team input, .field select, .field input { width: 100%; background: #0f172a; color: white; }
+        .score { font-size: clamp(3rem, 7vw, 5rem); font-weight: 800; line-height: 1; text-align: center; }
+        .team-button { background: #334155; color: white; }
+        .team.active .team-button { background: #0369a1; border-color: #38bdf8; }
+        .versus { align-self: center; font-size: 1.4rem; font-weight: 800; color: #fbbf24; }
+        .panel { margin-top: 16px; display: flex; flex-wrap: wrap; align-items: end; gap: 18px; }
+        .field { display: grid; gap: 8px; }
+        .field { min-width: 220px; }
+        .start { background: #16a34a; color: white; border-color: #4ade80; }
+        .finish { background: #7f1d1d; color: white; border-color: #ef4444; margin-left: auto; }
+        .game-area {
+            margin-top: 16px;
+            min-height: 42vh;
+            text-align: center;
+            display: grid;
+            align-content: center;
+            gap: 18px;
+        }
+        .turn { margin: 0; font-size: clamp(1.2rem, 2.6vw, 2rem); color: #bae6fd; font-weight: 700; }
+        .timer { font-size: clamp(3.2rem, 9vw, 6rem); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+        .word { font-size: clamp(3rem, 10vw, 8rem); line-height: 1.05; font-weight: 900; overflow-wrap: anywhere; }
+        .forbidden-title { margin: 0; color: #fca5a5; font-size: clamp(1.3rem, 3vw, 2rem); }
+        .forbidden { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+        .forbidden span { border: 2px solid #ef4444; border-radius: 999px; padding: 8px 18px; font-size: clamp(1.1rem, 2.5vw, 1.7rem); }
+        .actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 18px; }
+        .actions button { min-width: min(300px, 42vw); min-height: 86px; font-size: clamp(1.5rem, 3vw, 2.2rem); }
+        .guessed { background: #15803d; color: white; border-color: #4ade80; }
+        .pass { background: #b45309; color: white; border-color: #fbbf24; }
+        .message { min-height: 1.5em; margin: 0; font-size: 1.2rem; font-weight: 700; color: #fbbf24; }
+        .final { margin-top: 16px; text-align: center; }
+        .final h2 { font-size: clamp(2rem, 6vw, 4rem); margin: 0 0 12px; }
+        .final p { font-size: clamp(1.4rem, 3vw, 2rem); }
+        .hidden { display: none !important; }
+        .help { margin: 12px 4px; color: #cbd5e1; font-size: 1rem; }
+        @media (max-width: 700px) {
+            .teams { grid-template-columns: 1fr; }
+            .versus { text-align: center; }
+            .finish { margin-left: 0; }
+            .field { width: 100%; }
+            .actions button { min-width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Party games</h1>
+        <a href="index.html">Torna alla lezione</a>
+    </header>
+    <main>
+        <section class="teams" aria-label="Squadre e punteggi">
+            <div class="team active" id="team-0">
+                <label for="name-0">Squadra 1</label>
+                <input id="name-0" value="Squadra Blu" maxlength="30" aria-label="Nome squadra 1">
+                <div class="score" id="score-0" aria-live="polite">0</div>
+                <button class="team-button" data-team="0" type="button">Gioca squadra 1</button>
+            </div>
+            <span class="versus" aria-hidden="true">VS</span>
+            <div class="team" id="team-1">
+                <label for="name-1">Squadra 2</label>
+                <input id="name-1" value="Squadra Rossa" maxlength="30" aria-label="Nome squadra 2">
+                <div class="score" id="score-1" aria-live="polite">0</div>
+                <button class="team-button" data-team="1" type="button">Gioca squadra 2</button>
+            </div>
+        </section>
+
+        <section class="panel" aria-label="Impostazioni del gioco">
+            <div class="field">
+                <label for="mode">Gioco</label>
+                <select id="mode">
+                    <option value="taboo">Taboo</option>
+                    <option value="mime">Mimo</option>
+                    <option value="hotseat">Hot seat</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="duration">Timer (secondi)</label>
+                <input id="duration" type="number" min="1" max="600" value="60">
+            </div>
+            <button class="start" id="start" type="button">Inizia turno</button>
+            <button class="finish" id="finish" type="button">Termina partita</button>
+        </section>
+        <p class="help">Scegli la squadra, seleziona un gioco e avvia il turno. Ogni parola indovinata vale un punto.</p>
+
+        <section class="game-area" id="game-area" aria-live="polite">
+            <p class="turn" id="turn">Pronti? Seleziona una squadra e inizia!</p>
+            <div class="timer" id="timer">01:00</div>
+            <div class="word" id="word">🎉</div>
+            <div id="forbidden-area" class="hidden">
+                <p class="forbidden-title">Parole vietate</p>
+                <div class="forbidden" id="forbidden"></div>
+            </div>
+            <p class="message" id="message" aria-live="assertive"></p>
+            <div class="actions">
+                <button class="guessed" id="guessed" type="button" disabled>Indovinata</button>
+                <button class="pass" id="pass" type="button" disabled>Passo</button>
+            </div>
+        </section>
+
+        <section class="final hidden" id="final" aria-live="assertive">
+            <h2 id="winner"></h2>
+            <p id="final-score"></p>
+            <button class="start" id="restart" type="button">Nuova partita</button>
+        </section>
+    </main>
+
+    <script src="parole.js"></script>
+    <script>
+        const teamNames = [document.getElementById("name-0"), document.getElementById("name-1")];
+        const scores = [0, 0];
+        const teamPanels = [document.getElementById("team-0"), document.getElementById("team-1")];
+        const scoreDisplays = [document.getElementById("score-0"), document.getElementById("score-1")];
+        const mode = document.getElementById("mode");
+        const duration = document.getElementById("duration");
+        const timerDisplay = document.getElementById("timer");
+        const wordDisplay = document.getElementById("word");
+        const forbiddenArea = document.getElementById("forbidden-area");
+        const forbiddenDisplay = document.getElementById("forbidden");
+        const message = document.getElementById("message");
+        const turnDisplay = document.getElementById("turn");
+        const startButton = document.getElementById("start");
+        const guessedButton = document.getElementById("guessed");
+        const passButton = document.getElementById("pass");
+        const finishButton = document.getElementById("finish");
+        let activeTeam = 0;
+        let secondsLeft = 60;
+        let timerId = null;
+        let currentCard = null;
+        let running = false;
+        let decks = { taboo: [], hotseat: [], mime: [] };
+        let audioContext = null;
+
+        function shuffle(items) {
+            const result = items.slice();
+            for (let i = result.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [result[i], result[j]] = [result[j], result[i]];
+            }
+            return result;
+        }
+
+        function drawCard(gameMode) {
+            const source = gameMode === "mime" ? azioniMimo : paroleChiave;
+            if (!decks[gameMode].length) decks[gameMode] = shuffle(source);
+            return decks[gameMode].pop();
+        }
+
+        function renderCard() {
+            if (!currentCard) return;
+            const isMime = mode.value === "mime";
+            wordDisplay.textContent = isMime ? currentCard : currentCard.parola;
+            forbiddenArea.classList.toggle("hidden", mode.value !== "taboo");
+            forbiddenDisplay.replaceChildren();
+            if (mode.value === "taboo") {
+                currentCard.vietate.slice(0, 3).forEach(function(word) {
+                    const item = document.createElement("span");
+                    item.textContent = word;
+                    forbiddenDisplay.appendChild(item);
+                });
+            }
+            turnDisplay.textContent = mode.value === "mime"
+                ? "Mima questa azione!"
+                : mode.value === "hotseat"
+                    ? "Hot seat: chi è di spalle indovina con le domande della classe!"
+                    : "Fai indovinare la parola senza dire quelle vietate!";
+        }
+
+        function updateTeamDisplay() {
+            teamPanels.forEach(function(panel, index) {
+                panel.classList.toggle("active", index === activeTeam);
+                panel.querySelector(".team-button").textContent =
+                    index === activeTeam ? "Squadra al turno" : "Scegli questa squadra";
+            });
+        }
+
+        function formatTime(seconds) {
+            const minutes = Math.floor(seconds / 60);
+            const remainder = seconds % 60;
+            return String(minutes).padStart(2, "0") + ":" + String(remainder).padStart(2, "0");
+        }
+
+        function setRunning(isRunning) {
+            running = isRunning;
+            guessedButton.disabled = !isRunning;
+            passButton.disabled = !isRunning;
+            startButton.disabled = isRunning;
+            mode.disabled = isRunning;
+            duration.disabled = isRunning;
+            finishButton.disabled = isRunning;
+            teamNames.forEach(function(input) { input.disabled = isRunning; });
+            document.querySelectorAll(".team-button").forEach(function(button) {
+                button.disabled = isRunning;
+            });
+        }
+
+        function playEndSound() {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) {
+                message.textContent = "Tempo scaduto!";
+                return;
+            }
+            if (!audioContext) {
+                message.textContent = "Tempo scaduto, ma il browser non supporta l'audio.";
+                return;
+            }
+            const oscillator = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            oscillator.type = "sine";
+            oscillator.frequency.setValueAtTime(880, audioContext.currentTime);
+            oscillator.frequency.setValueAtTime(660, audioContext.currentTime + 0.18);
+            gain.gain.setValueAtTime(0.25, audioContext.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.45);
+            oscillator.connect(gain);
+            gain.connect(audioContext.destination);
+            oscillator.start();
+            oscillator.stop(audioContext.currentTime + 0.45);
+            message.textContent = "⏰ Tempo scaduto!";
+        }
+
+        function endTurn() {
+            window.clearInterval(timerId);
+            timerId = null;
+            setRunning(false);
+            playEndSound();
+        }
+
+        function loadNextCard() {
+            currentCard = drawCard(mode.value);
+            renderCard();
+        }
+
+        function startTurn() {
+            const seconds = Number(duration.value);
+            if (!Number.isInteger(seconds) || seconds < 1 || seconds > 600) {
+                message.textContent = "Imposta un timer tra 1 e 600 secondi.";
+                duration.focus();
+                return;
+            }
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioContextClass && !audioContext) audioContext = new AudioContextClass();
+            if (audioContext && audioContext.state === "suspended") audioContext.resume();
+            secondsLeft = seconds;
+            timerDisplay.textContent = formatTime(secondsLeft);
+            message.textContent = "";
+            setRunning(true);
+            loadNextCard();
+            turnDisplay.textContent = teamNames[activeTeam].value.trim() || "Squadra " + (activeTeam + 1);
+            timerId = window.setInterval(function() {
+                secondsLeft--;
+                timerDisplay.textContent = formatTime(secondsLeft);
+                if (secondsLeft <= 0) endTurn();
+            }, 1000);
+        }
+
+        document.querySelectorAll(".team-button").forEach(function(button) {
+            button.addEventListener("click", function() {
+                activeTeam = Number(button.dataset.team);
+                updateTeamDisplay();
+            });
+        });
+
+        startButton.addEventListener("click", startTurn);
+        guessedButton.addEventListener("click", function() {
+            if (!running) return;
+            scores[activeTeam]++;
+            scoreDisplays[activeTeam].textContent = String(scores[activeTeam]);
+            message.textContent = "Punto! Prossima parola.";
+            loadNextCard();
+        });
+        passButton.addEventListener("click", function() {
+            if (!running) return;
+            message.textContent = "Passo! Prossima parola.";
+            loadNextCard();
+        });
+
+        function finishMatch() {
+            window.clearInterval(timerId);
+            timerId = null;
+            setRunning(false);
+            startButton.disabled = true;
+            finishButton.disabled = true;
+            document.getElementById("game-area").classList.add("hidden");
+            document.getElementById("final").classList.remove("hidden");
+            const names = teamNames.map(function(input, index) {
+                return input.value.trim() || "Squadra " + (index + 1);
+            });
+            const winner = scores[0] === scores[1]
+                ? "Pareggio!"
+                : names[scores[0] > scores[1] ? 0 : 1] + " vince!";
+            document.getElementById("winner").textContent = winner;
+            document.getElementById("final-score").textContent =
+                names[0] + ": " + scores[0] + (scores[0] === 1 ? " punto" : " punti") +
+                " — " + names[1] + ": " + scores[1] + (scores[1] === 1 ? " punto" : " punti");
+        }
+
+        finishButton.addEventListener("click", finishMatch);
+        document.getElementById("restart").addEventListener("click", function() {
+            scores[0] = 0;
+            scores[1] = 0;
+            scoreDisplays.forEach(function(display) { display.textContent = "0"; });
+            document.getElementById("final").classList.add("hidden");
+            document.getElementById("game-area").classList.remove("hidden");
+            currentCard = null;
+            wordDisplay.textContent = "🎉";
+            forbiddenArea.classList.add("hidden");
+            turnDisplay.textContent = "Pronti? Seleziona una squadra e inizia!";
+            message.textContent = "";
+            secondsLeft = Number(duration.value) || 60;
+            timerDisplay.textContent = formatTime(secondsLeft);
+            setRunning(false);
+            updateTeamDisplay();
+        });
+
+        duration.addEventListener("change", function() {
+            const seconds = Number(duration.value);
+            if (Number.isInteger(seconds) && seconds >= 1 && seconds <= 600) {
+                timerDisplay.textContent = formatTime(seconds);
+                message.textContent = "";
+            }
+        });
+    </script>
+</body>
+</html>
